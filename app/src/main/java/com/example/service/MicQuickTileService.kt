@@ -15,6 +15,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Quick Settings Tile so users can lock Phone Mic <-> Earphones directly from
@@ -60,16 +61,18 @@ class MicQuickTileService : TileService() {
                     repo.setPreferredDeviceKey(target.key)
                     val shouldApply = prefs.lockCommRoute &&
                         (!prefs.onlyWhenEarphonesConnected || externals.isNotEmpty())
-                    controller.applyCommunicationRoute(
+                    val result = controller.applyCommunicationRoute(
                         target,
                         shouldApply,
                         prefs.commFallbackMode,
                         prefs.experimentalCellularOverride
                     )
-                    MicRouteService.requestManualRetry(appContext)
+                    if (!result.success && shouldApply) {
+                        MicRouteService.requestManualRetry(appContext)
+                    }
                 } else {
                     if (target != null) repo.setPreferredDeviceKey(target.key)
-                    controller.clearCommunicationRoute()
+                    controller.clearCommunicationRoute(resetMute = false)
                 }
 
                 MicWidgetUpdater.updateAll(
@@ -80,11 +83,13 @@ class MicQuickTileService : TileService() {
                         externalDevices = externals
                     )
                 )
-                updateTileUi(
-                    lockedToPhone = nextPolicy == AutoSwitchPolicy.FORCE_PHONE,
-                    hasExternal = externals.isNotEmpty(),
-                    onlyWithEarphones = prefs.onlyWhenEarphonesConnected
-                )
+                withContext(Dispatchers.Main) {
+                    updateTileUi(
+                        lockedToPhone = nextPolicy == AutoSwitchPolicy.FORCE_PHONE,
+                        hasExternal = externals.isNotEmpty(),
+                        onlyWithEarphones = prefs.onlyWhenEarphonesConnected
+                    )
+                }
             }
         }
     }
@@ -97,11 +102,13 @@ class MicQuickTileService : TileService() {
                 val controller = AudioRouteController.getInstance(appContext)
                 controller.refreshDevices()
                 val hasExternal = controller.devices.value.any { it.category.isExternal }
-                updateTileUi(
-                    lockedToPhone = prefs.autoSwitchPolicy == AutoSwitchPolicy.FORCE_PHONE,
-                    hasExternal = hasExternal,
-                    onlyWithEarphones = prefs.onlyWhenEarphonesConnected
-                )
+                withContext(Dispatchers.Main) {
+                    updateTileUi(
+                        lockedToPhone = prefs.autoSwitchPolicy == AutoSwitchPolicy.FORCE_PHONE,
+                        hasExternal = hasExternal,
+                        onlyWithEarphones = prefs.onlyWhenEarphonesConnected
+                    )
+                }
             }
         }
     }

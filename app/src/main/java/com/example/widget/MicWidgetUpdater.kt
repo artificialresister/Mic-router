@@ -118,11 +118,11 @@ object MicWidgetUpdater {
     suspend fun resolveAndUpdateAll(context: Context) {
         val appContext = context.applicationContext
         val prefs = runCatching { MicPreferencesRepository(appContext).preferences.first() }.getOrNull()
-        val controller = AudioRouteController(appContext)
+        val controller = AudioRouteController.getInstance(appContext)
         controller.refreshDevices()
         val devices = controller.devices.value
         val externalDevices = devices.filter { it.category.isExternal }
-        val policy = prefs?.autoSwitchPolicy ?: AutoSwitchPolicy.PREFER_EXTERNAL
+        val policy = prefs?.autoSwitchPolicy ?: AutoSwitchPolicy.FORCE_PHONE
         val selected = when {
             policy == AutoSwitchPolicy.FORCE_PHONE -> {
                 devices.firstOrNull { it.category == MicCategory.BUILT_IN } ?: devices.firstOrNull()

@@ -82,4 +82,29 @@ class MicRouteServiceTest {
         assertFalse(MicRouteService.isAnyCallActive.value)
         assertEquals("Idle", MicRouteService.otherAppRecordingLabel.value)
     }
+
+    @Test
+    fun `ACTION_STOP followed by onDestroy only decrements listener ref-count once`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val routeController = AudioRouteController.getInstance(context)
+        routeController.startListening() // Simulates ViewModel listener
+        assertEquals(1, routeController.activeListenerCountForTesting())
+
+        val serviceController = Robolectric.buildService(MicRouteService::class.java).create()
+        val service = serviceController.get()
+        assertEquals(2, routeController.activeListenerCountForTesting())
+
+        service.onStartCommand(Intent(context, MicRouteService::class.java).apply {
+            action = MicRouteService.ACTION_START
+            putExtra(MicRouteService.EXTRA_MIC_NAME, "Phone Mic")
+        }, 0, 1)
+        service.onStartCommand(Intent(context, MicRouteService::class.java).apply {
+            action = MicRouteService.ACTION_STOP
+        }, 0, 2)
+        serviceController.destroy()
+
+        assertEquals(1, routeController.activeListenerCountForTesting())
+        routeController.stopListening()
+        assertEquals(0, routeController.activeListenerCountForTesting())
+    }
 }

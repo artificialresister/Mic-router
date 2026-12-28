@@ -43,14 +43,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
 import com.example.model.AutoSwitchPolicy
 import com.example.model.CommFallbackMode
@@ -90,20 +86,6 @@ fun SettingsScreen(
 ) {
     val studio = StudioTheme.colors
     val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-
-    // Refresh battery optimization state immediately when returning from Android Settings
-    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                onRefreshBatteryOptimization()
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-        }
-    }
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -654,11 +636,12 @@ private fun WidgetsPinCard(
     onAddCompact: () -> Unit,
     onAddControl: () -> Unit
 ) {
-    val cardColor = Color(0xFF141414)
-    val borderColor = Color(0xFF2A2A2A)
-    val white = Color(0xFFFFFFFF)
-    val black = Color(0xFF080808)
-    val secondary = Color(0xFF8E8E93)
+    val studio = StudioTheme.colors
+    val cardColor = MaterialTheme.colorScheme.surface
+    val borderColor = studio.cardBorder
+    val white = MaterialTheme.colorScheme.onSurface
+    val black = MaterialTheme.colorScheme.background
+    val secondary = MaterialTheme.colorScheme.onSurfaceVariant
 
     Surface(
         shape = RoundedCornerShape(20.dp),
@@ -702,8 +685,8 @@ private fun WidgetsPinCard(
                     onClick = onAddCompact,
                     shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = white,
-                        contentColor = black
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
                     ),
                     modifier = Modifier
                         .weight(1f)
@@ -749,11 +732,12 @@ private fun BatteryOptimizationCard(
     onDismissReminder: () -> Unit,
     onResetReminder: () -> Unit
 ) {
-    val cardColor = Color(0xFF141414)
-    val borderColor = Color(0xFF2A2A2A)
-    val white = Color(0xFFFFFFFF)
-    val black = Color(0xFF080808)
-    val secondary = Color(0xFF8E8E93)
+    val studio = StudioTheme.colors
+    val cardColor = MaterialTheme.colorScheme.surface
+    val borderColor = studio.cardBorder
+    val white = MaterialTheme.colorScheme.onSurface
+    val black = MaterialTheme.colorScheme.background
+    val secondary = MaterialTheme.colorScheme.onSurfaceVariant
 
     if (isDismissed && !isUnrestricted) {
         Surface(

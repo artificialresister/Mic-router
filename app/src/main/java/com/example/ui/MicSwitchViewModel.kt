@@ -42,8 +42,10 @@ class MicSwitchViewModel(application: Application) : AndroidViewModel(applicatio
     val uiState: StateFlow<MicUiState> = _uiState.asStateFlow()
 
     private var savedPreferredKey: String? = null
-    private var previousExternalCount: Int = 0
+    private var previousExternalKeys: Set<String> = emptySet()
+    private var hasLoadedPreferences = false
     private var hasInitializedSelection = false
+    private var bannerClearJob: kotlinx.coroutines.Job? = null
 
     init {
         refreshPermissions()
@@ -65,6 +67,7 @@ class MicSwitchViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             preferencesRepository.preferences.collect { prefs ->
                 savedPreferredKey = prefs.preferredDeviceKey
+                hasLoadedPreferences = true
                 _uiState.update { state ->
                     val syncedKey = if (hasInitializedSelection &&
                         prefs.preferredDeviceKey != null &&
@@ -91,6 +94,10 @@ class MicSwitchViewModel(application: Application) : AndroidViewModel(applicatio
                 }
                 if (!hasInitializedSelection && _uiState.value.devices.isNotEmpty()) {
                     hasInitializedSelection = true
+                    previousExternalKeys = _uiState.value.devices
+                        .filter { it.category.isExternal }
+                        .map { it.key }
+                        .toSet()
                     applyAutoPolicy(initial = true)
                 } else {
                     syncWidgets()
@@ -100,20 +107,24 @@ class MicSwitchViewModel(application: Application) : AndroidViewModel(applicatio
 
         viewModelScope.launch {
             routeController.devices.collect { deviceList ->
-                val externalCount = deviceList.count { it.category.isExternal }
-                val externalJustPluggedIn = hasInitializedSelection && externalCount > previousExternalCount
-                previousExternalCount = externalCount
+                val externalKeys = deviceList
+                    .filter { it.category.isExternal }
+                    .map { it.key }
+                    .toSet()
+                val externalJustPluggedIn = hasInitializedSelection &&
+                    externalKeys.any { it !in previousExternalKeys }
+                previousExternalKeys = externalKeys
 
                 _uiState.update { state ->
                     state.copy(devices = deviceList)
                 }
 
-                if (!hasInitializedSelection && deviceList.isNotEmpty()) {
+                if (!hasInitializedSelection && hasLoadedPreferences && deviceList.isNotEmpty()) {
                     hasInitializedSelection = true
                     applyAutoPolicy(initial = true)
                 } else if (externalJustPluggedIn) {
                     handleExternalDeviceConnected(deviceList)
-                } else {
+                } else if (hasInitializedSelection) {
                     ensureSelectedDeviceStillPresent(deviceList)
                 }
                 syncWidgets()
@@ -340,7 +351,7 @@ class MicSwitchViewModel(application: Application) : AndroidViewModel(applicatio
         val applySystem = state.lockCommRoute && (!state.onlyWhenEarphonesConnected || hasExternal)
         val result = applyRouteForCurrentState(device, applySystem)
 
-        if (device.category == MicCategory.BUILT_IN && applySystem) {
+        if (device.category == MicCategory.BUILT_IN && applySystem && !result.success) {
             MicRouteService.requestManualRetry(appContext)
         }
 
@@ -474,11 +485,11 @@ class MicSwitchViewModel(application: Application) : AndroidViewModel(applicatio
                 val result = applyRouteForCurrentState(device, true)
                 showBanner(result.message)
             } else {
-                routeController.clearCommunicationRoute()
+                routeController.clearCommunicationRoute(resetMute = false)
                 showBanner("Armed — locks automatically when earphones connect")
             }
         } else {
-            routeController.clearCommunicationRoute()
+            routeController.clearCommunicationRoute(resetMute = false)
             showBanner("System call route returned to default")
         }
         refreshDiagnostics()
@@ -493,8 +504,10 @@ class MicSwitchViewModel(application: Application) : AndroidViewModel(applicatio
         if (device?.category == MicCategory.BUILT_IN && state.lockCommRoute &&
             (!state.onlyWhenEarphonesConnected || state.externalMicDevices.isNotEmpty())
         ) {
-            applyRouteForCurrentState(device, true)
-            MicRouteService.requestManualRetry(appContext)
+            val result = applyRouteForCurrentState(device, true)
+            if (!result.success) {
+                MicRouteService.requestManualRetry(appContext)
+            }
         }
         refreshDiagnostics()
         syncWidgets()
@@ -606,7 +619,7 @@ class MicSwitchViewModel(application: Application) : AndroidViewModel(applicatio
                     MicRouteService.startOrUpdate(appContext, chosen.name)
                 }
             } else {
-                routeController.clearCommunicationRoute()
+                routeController.clearCommunicationRoute(resetMute = false)
             }
         }
     }
@@ -643,7 +656,7 @@ class MicSwitchViewModel(application: Application) : AndroidViewModel(applicatio
             if (fallback != null) {
                 _uiState.update { it.copy(selectedDeviceKey = fallback.key) }
                 if (state.onlyWhenEarphonesConnected && !hasExternal) {
-                    routeController.clearCommunicationRoute()
+                    routeController.clearCommunicationRoute(resetMute = false)
                     showBanner("Earphones disconnected — standby")
                 } else {
                     if (state.lockCommRoute) {
@@ -656,7 +669,7 @@ class MicSwitchViewModel(application: Application) : AndroidViewModel(applicatio
                 }
             }
         } else if (state.onlyWhenEarphonesConnected && !hasExternal) {
-            routeController.clearCommunicationRoute()
+            routeController.clearCommunicationRoute(resetMute = false)
         }
     }
 
@@ -675,7 +688,7 @@ class MicSwitchViewModel(application: Application) : AndroidViewModel(applicatio
         _uiState.update { it.copy(onlyWhenEarphonesConnected = enabled) }
         val hasExternal = _uiState.value.externalMicDevices.isNotEmpty()
         if (enabled && !hasExternal) {
-            routeController.clearCommunicationRoute()
+            routeController.clearCommunicationRoute(resetMute = false)
             showBanner("Standby until earphones are connected")
         } else {
             showBanner(if (enabled) "Active only with earphones" else "Always active")
@@ -707,7 +720,8 @@ class MicSwitchViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     private fun scheduleBannerClear() {
-        viewModelScope.launch {
+        bannerClearJob?.cancel()
+        bannerClearJob = viewModelScope.launch {
             delay(3200)
             _uiState.update { it.copy(statusBanner = null) }
         }

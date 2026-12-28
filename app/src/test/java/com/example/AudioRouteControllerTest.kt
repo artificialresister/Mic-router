@@ -165,4 +165,30 @@ class AudioRouteControllerTest {
         assertFalse(am.isMicrophoneMute)
         assertFalse(controller.isMuted.value)
     }
+
+    @Test
+    fun `clearCommunicationRoute with resetMute false preserves app-applied mute`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val controller = AudioRouteController(context)
+        controller.setMicrophoneMute(true)
+        assertTrue(am.isMicrophoneMute)
+        controller.clearCommunicationRoute(resetMute = false)
+        assertTrue(am.isMicrophoneMute)
+        assertTrue(controller.isMuted.value)
+        controller.clearCommunicationRoute(resetMute = true)
+        assertFalse(am.isMicrophoneMute)
+    }
+
+    @Test
+    fun `isExternalInputType rejects built-in devices and accepts wired, USB, and BT`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val controller = AudioRouteController(context)
+        assertFalse(controller.isExternalInputType(AudioDeviceInfo.TYPE_BUILTIN_MIC))
+        assertFalse(controller.isExternalInputType(AudioDeviceInfo.TYPE_BUILTIN_EARPIECE))
+        assertFalse(controller.isExternalInputType(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER))
+        assertTrue(controller.isExternalInputType(AudioDeviceInfo.TYPE_WIRED_HEADSET))
+        assertTrue(controller.isExternalInputType(AudioDeviceInfo.TYPE_USB_HEADSET))
+        assertTrue(controller.isExternalInputType(AudioDeviceInfo.TYPE_BLUETOOTH_SCO))
+    }
 }

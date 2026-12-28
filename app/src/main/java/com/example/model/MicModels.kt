@@ -28,7 +28,7 @@ enum class AutoSwitchPolicy(val storageKey: String) {
 
     companion object {
         fun fromKey(key: String?): AutoSwitchPolicy =
-            entries.firstOrNull { it.storageKey == key } ?: PREFER_EXTERNAL
+            entries.firstOrNull { it.storageKey == key } ?: FORCE_PHONE
     }
 }
 

@@ -67,8 +67,12 @@ class AudioMonitorEngine(
     private var playbackJob: Job? = null
     private var peakHoldDb: Float = -60f
     private var lastSampleRate: Int = DEFAULT_SAMPLE_RATE
+    private var recordedClipSampleRate: Int = DEFAULT_SAMPLE_RATE
     private var lastMuted: Boolean = false
     private var currentClipFile: File = File(context.cacheDir, "mic_switch_echo_test.pcm")
+
+    @Volatile
+    private var activeSessionToken: Long = 0L
 
     private var onEchoCompleted: ((EchoCaptureSummary) -> Unit)? = null
 
@@ -94,24 +98,32 @@ class AudioMonitorEngine(
         profile: AudioCaptureProfile
     ) {
         stopPlayback()
-        captureJob?.cancel()
+        val previousJob = captureJob
+        val token = ++activeSessionToken
         _lastError.value = null
 
         captureJob = scope.launch {
+            previousJob?.cancel()
+            previousJob?.join()
+            if (token != activeSessionToken) return@launch
             runCaptureLoop(
                 targetDevice = targetDevice,
                 profile = profile,
-                recordEcho = false
+                recordEcho = false,
+                sessionToken = token
             )
         }
     }
 
     fun stopMonitoring() {
+        activeSessionToken++
         if (_echoState.value == EchoTestState.RECORDING) {
             _echoState.value = EchoTestState.IDLE
         }
         captureJob?.cancel()
         captureJob = null
+        isCapturingInApp = false
+        activeAudioSessionId = null
         _isMonitoring.value = false
         _meter.value = MeterSnapshot(
             waveform = List(WAVEFORM_BARS) { 0f },
@@ -124,16 +136,21 @@ class AudioMonitorEngine(
         profile: AudioCaptureProfile
     ) {
         stopPlayback()
-        captureJob?.cancel()
+        val previousJob = captureJob
+        val token = ++activeSessionToken
         _lastError.value = null
         _echoProgress.value = 0f
         _echoState.value = EchoTestState.RECORDING
 
         captureJob = scope.launch {
+            previousJob?.cancel()
+            previousJob?.join()
+            if (token != activeSessionToken) return@launch
             runCaptureLoop(
                 targetDevice = targetDevice,
                 profile = profile,
-                recordEcho = true
+                recordEcho = true,
+                sessionToken = token
             )
         }
     }
@@ -150,14 +167,29 @@ class AudioMonitorEngine(
             _lastError.value = "Record an Echo Test clip first."
             return
         }
-        stopMonitoring()
-        playbackJob?.cancel()
+        val previousCapture = captureJob
+        activeSessionToken++
+        captureJob = null
+        if (_echoState.value == EchoTestState.RECORDING) {
+            _echoState.value = EchoTestState.IDLE
+        }
+        _isMonitoring.value = false
+        val previousPlayback = playbackJob
         _echoState.value = EchoTestState.PLAYING
         _echoProgress.value = 0f
 
         playbackJob = scope.launch {
+            previousCapture?.cancel()
+            previousCapture?.join()
+            previousPlayback?.cancel()
+            previousPlayback?.join()
             val totalBytes = currentClipFile.length()
-            val sampleRate = lastSampleRate
+            if (totalBytes <= 0L) {
+                _lastError.value = "Record an Echo Test clip first."
+                _echoState.value = EchoTestState.IDLE
+                return@launch
+            }
+            val sampleRate = recordedClipSampleRate
             val channelMask = AudioFormat.CHANNEL_OUT_MONO
             val encoding = AudioFormat.ENCODING_PCM_16BIT
             val minBuf = max(
@@ -240,7 +272,8 @@ class AudioMonitorEngine(
     private suspend fun runCaptureLoop(
         targetDevice: MicDevice?,
         profile: AudioCaptureProfile,
-        recordEcho: Boolean
+        recordEcho: Boolean,
+        sessionToken: Long
     ) {
         val sampleRate = chooseSampleRate(targetDevice)
         lastSampleRate = sampleRate
@@ -248,9 +281,11 @@ class AudioMonitorEngine(
         val encoding = AudioFormat.ENCODING_PCM_16BIT
         val minBuffer = AudioRecord.getMinBufferSize(sampleRate, channelConfig, encoding)
         if (minBuffer <= 0) {
-            _lastError.value = "Audio input format not supported on this device."
-            _isMonitoring.value = false
-            if (recordEcho) _echoState.value = EchoTestState.IDLE
+            if (sessionToken == activeSessionToken) {
+                _lastError.value = "Audio input format not supported on this device."
+                _isMonitoring.value = false
+                if (recordEcho) _echoState.value = EchoTestState.IDLE
+            }
             return
         }
 
@@ -289,23 +324,33 @@ class AudioMonitorEngine(
                 )
             }
             if (recorder.state != AudioRecord.STATE_INITIALIZED) {
-                _lastError.value = "Unable to initialize microphone capture."
+                if (sessionToken == activeSessionToken) {
+                    _lastError.value = "Unable to initialize microphone capture."
+                }
                 return
             }
 
             if (targetDevice != null) {
-                runCatching { recorder.setPreferredDevice(targetDevice.deviceInfo) }
+                val applied = runCatching { recorder.setPreferredDevice(targetDevice.deviceInfo) }
+                    .getOrDefault(false)
+                if (!applied) {
+                    routeController.recordEvent("setPreferredDevice(${targetDevice.name}) declined by OS")
+                }
             }
 
             if (recordEcho) {
                 currentClipFile = File(context.cacheDir, "mic_switch_echo_test.pcm")
                 fos = FileOutputStream(currentClipFile)
+                recordedClipSampleRate = sampleRate
             }
 
             recorder.startRecording()
-            isCapturingInApp = true
-            _isMonitoring.value = true
-            peakHoldDb = -60f
+            if (sessionToken == activeSessionToken) {
+                activeAudioSessionId = runCatching { recorder.audioSessionId }.getOrNull()
+                isCapturingInApp = true
+                _isMonitoring.value = true
+                peakHoldDb = -60f
+            }
 
             val shortBuffer = ShortArray(1024)
             val byteBuffer = ByteArray(shortBuffer.size * 2)
@@ -364,17 +409,19 @@ class AudioMonitorEngine(
                 waveform.removeFirst()
                 waveform.addLast(normalized)
 
-                _meter.value = MeterSnapshot(
-                    rmsDb = rmsDb,
-                    peakDb = peakDb,
-                    peakHoldDb = peakHoldDb,
-                    normalizedLevel = normalized,
-                    waveform = waveform.toList(),
-                    isClipping = peakDb >= -1.0f,
-                    routedDeviceName = verifiedHardwareName,
-                    routedDeviceType = verifiedHardwareType,
-                    activeSampleRateHz = sampleRate
-                )
+                if (sessionToken == activeSessionToken) {
+                    _meter.value = MeterSnapshot(
+                        rmsDb = rmsDb,
+                        peakDb = peakDb,
+                        peakHoldDb = peakHoldDb,
+                        normalizedLevel = normalized,
+                        waveform = waveform.toList(),
+                        isClipping = peakDb >= -1.0f,
+                        routedDeviceName = verifiedHardwareName,
+                        routedDeviceType = verifiedHardwareType,
+                        activeSampleRateHz = sampleRate
+                    )
+                }
 
                 if (recordEcho && fos != null) {
                     val bytesToWrite = readCount * 2
@@ -385,8 +432,10 @@ class AudioMonitorEngine(
                     if (peakDb > maxPeakDb) maxPeakDb = peakDb
 
                     val progress = (recordedBytes.toFloat() / maxEchoBytes.toFloat()).coerceIn(0f, 1f)
-                    _echoProgress.value = progress
-                    _echoDurationSec.value = recordedBytes.toFloat() / (sampleRate * 2f)
+                    if (sessionToken == activeSessionToken) {
+                        _echoProgress.value = progress
+                        _echoDurationSec.value = recordedBytes.toFloat() / (sampleRate * 2f)
+                    }
 
                     if (recordedBytes >= maxEchoBytes) {
                         break
@@ -396,9 +445,13 @@ class AudioMonitorEngine(
         } catch (ce: CancellationException) {
             throw ce
         } catch (sec: SecurityException) {
-            _lastError.value = "Microphone permission is required to monitor input levels."
+            if (sessionToken == activeSessionToken) {
+                _lastError.value = "Microphone permission is required to monitor input levels."
+            }
         } catch (ex: Exception) {
-            _lastError.value = "Audio engine error: ${ex.message ?: ex.javaClass.simpleName}"
+            if (sessionToken == activeSessionToken) {
+                _lastError.value = "Audio engine error: ${ex.message ?: ex.javaClass.simpleName}"
+            }
         } finally {
             runCatching { fos?.flush() }
             runCatching { fos?.close() }
@@ -408,34 +461,41 @@ class AudioMonitorEngine(
                 }
             }
             runCatching { recorder?.release() }
-            isCapturingInApp = false
-            _isMonitoring.value = false
 
-            if (recordEcho) {
-                val duration = recordedBytes.toFloat() / (sampleRate * 2f)
-                _hasRecordedClip.value = recordedBytes > 0L
-                _echoDurationSec.value = duration
-                _echoState.value = EchoTestState.IDLE
-                _echoProgress.value = 0f
+            if (sessionToken == activeSessionToken) {
+                isCapturingInApp = false
+                activeAudioSessionId = null
+                _isMonitoring.value = false
 
-                if (duration >= 0.3f && dbSampleCount > 0) {
-                    val avgDb = (sumDb / dbSampleCount).toFloat()
-                    val summary = EchoCaptureSummary(
-                        id = System.currentTimeMillis(),
-                        micName = targetDevice?.name ?: "Default Mic",
-                        category = targetDevice?.category ?: com.example.model.MicCategory.BUILT_IN,
-                        verifiedHardwareName = verifiedHardwareName,
-                        durationSec = duration,
-                        avgDb = avgDb,
-                        peakDb = maxPeakDb,
-                        sampleRateHz = sampleRate,
-                        profileLabel = profile.shortLabel,
-                        timestampLabel = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
-                    )
-                    withContext(Dispatchers.Main) {
-                        onEchoCompleted?.invoke(summary)
+                if (recordEcho) {
+                    val duration = recordedBytes.toFloat() / (sampleRate * 2f)
+                    _hasRecordedClip.value = recordedBytes > 0L
+                    _echoDurationSec.value = duration
+                    _echoState.value = EchoTestState.IDLE
+                    _echoProgress.value = 0f
+
+                    if (duration >= 0.3f && dbSampleCount > 0) {
+                        val avgDb = (sumDb / dbSampleCount).toFloat()
+                        val summary = EchoCaptureSummary(
+                            id = System.currentTimeMillis(),
+                            micName = targetDevice?.name ?: "Default Mic",
+                            category = targetDevice?.category ?: com.example.model.MicCategory.BUILT_IN,
+                            verifiedHardwareName = verifiedHardwareName,
+                            durationSec = duration,
+                            avgDb = avgDb,
+                            peakDb = maxPeakDb,
+                            sampleRateHz = sampleRate,
+                            profileLabel = profile.shortLabel,
+                            timestampLabel = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
+                        )
+                        withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main) {
+                            onEchoCompleted?.invoke(summary)
+                        }
                     }
                 }
+            } else if (recordEcho && recordedBytes > 0L) {
+                _hasRecordedClip.value = true
+                _echoDurationSec.value = recordedBytes.toFloat() / (sampleRate * 2f)
             }
         }
     }
@@ -462,5 +522,8 @@ class AudioMonitorEngine(
 
         @Volatile
         var isCapturingInApp: Boolean = false
+
+        @Volatile
+        var activeAudioSessionId: Int? = null
     }
 }

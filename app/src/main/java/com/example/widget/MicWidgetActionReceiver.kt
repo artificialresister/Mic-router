@@ -56,7 +56,7 @@ class MicWidgetActionReceiver : BroadcastReceiver() {
                             }
                             repo.setAutoSwitchPolicy(nextPolicy)
                             repo.setPreferredDeviceKey(target.key)
-                            applyRouteSafely(
+                            val applied = applyRouteSafely(
                                 appContext,
                                 controller,
                                 target,
@@ -64,7 +64,9 @@ class MicWidgetActionReceiver : BroadcastReceiver() {
                                 prefs.commFallbackMode,
                                 prefs.experimentalCellularOverride
                             )
-                            MicRouteService.requestManualRetry(appContext)
+                            if (!applied && shouldApplyRoute) {
+                                MicRouteService.requestManualRetry(appContext)
+                            }
                             MicWidgetUpdater.updateAll(
                                 appContext,
                                 MicWidgetUpdater.buildSnapshot(target, nextPolicy, externalDevices)
@@ -125,7 +127,7 @@ class MicWidgetActionReceiver : BroadcastReceiver() {
                                 }
                                 repo.setAutoSwitchPolicy(nextPolicy)
                                 repo.setPreferredDeviceKey(target.key)
-                                applyRouteSafely(
+                                val applied = applyRouteSafely(
                                     appContext,
                                     controller,
                                     target,
@@ -133,7 +135,9 @@ class MicWidgetActionReceiver : BroadcastReceiver() {
                                     prefs.commFallbackMode,
                                     prefs.experimentalCellularOverride
                                 )
-                                MicRouteService.requestManualRetry(appContext)
+                                if (!applied && shouldApplyRoute) {
+                                    MicRouteService.requestManualRetry(appContext)
+                                }
                                 MicWidgetUpdater.updateAll(
                                     appContext,
                                     MicWidgetUpdater.buildSnapshot(target, nextPolicy, externalDevices)
@@ -186,8 +190,20 @@ class MicWidgetActionReceiver : BroadcastReceiver() {
                         if (isLockedToPhone) {
                             val nextPolicy = AutoSwitchPolicy.PREFER_EXTERNAL
                             repo.setAutoSwitchPolicy(nextPolicy)
-                            controller.clearCommunicationRoute()
-                            val target = current ?: phoneMic ?: devices.firstOrNull()
+                            val target = externalDevices.firstOrNull() ?: current
+                            repo.setPreferredDeviceKey(target.key)
+                            if (target.category.isExternal && shouldApplyRoute) {
+                                applyRouteSafely(
+                                    appContext,
+                                    controller,
+                                    target,
+                                    shouldApplyRoute,
+                                    prefs.commFallbackMode,
+                                    prefs.experimentalCellularOverride
+                                )
+                            } else {
+                                controller.clearCommunicationRoute(resetMute = false)
+                            }
                             MicWidgetUpdater.updateAll(
                                 appContext,
                                 MicWidgetUpdater.buildSnapshot(target, nextPolicy, externalDevices)
@@ -201,7 +217,7 @@ class MicWidgetActionReceiver : BroadcastReceiver() {
                             val target = phoneMic ?: current
                             if (target != null) {
                                 repo.setPreferredDeviceKey(target.key)
-                                applyRouteSafely(
+                                val applied = applyRouteSafely(
                                     appContext,
                                     controller,
                                     target,
@@ -209,7 +225,9 @@ class MicWidgetActionReceiver : BroadcastReceiver() {
                                     prefs.commFallbackMode,
                                     prefs.experimentalCellularOverride
                                 )
-                                MicRouteService.requestManualRetry(appContext)
+                                if (!applied && shouldApplyRoute) {
+                                    MicRouteService.requestManualRetry(appContext)
+                                }
                             }
                             MicWidgetUpdater.updateAll(
                                 appContext,

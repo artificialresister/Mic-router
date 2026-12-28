@@ -35,17 +35,18 @@ object MicPopupOverlay {
         context: Context,
         title: String,
         message: String,
-        showForcePhoneButton: Boolean = true
+        showForcePhoneButton: Boolean = true,
+        onShowFailed: (() -> Unit)? = null
     ): Boolean {
         val appContext = context.applicationContext
         if (!BatteryOptimizationHelper.canDrawOverlays(appContext)) return false
 
         mainHandler.post {
-            runCatching {
+            val shown = runCatching {
                 dismissImmediate(appContext)
 
                 val wm = appContext.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
-                    ?: return@runCatching
+                    ?: return@runCatching false
 
                 val card = buildCardView(
                     context = appContext,
@@ -67,12 +68,15 @@ object MicPopupOverlay {
                     WindowManager.LayoutParams.WRAP_CONTENT,
                     type,
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                        WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                        WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
                     PixelFormat.TRANSLUCENT
                 ).apply {
                     gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                    y = dp(appContext, 42)
+                    y = dp(appContext, 12)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        layoutInDisplayCutoutMode =
+                            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+                    }
                 }
 
                 wm.addView(card, params)
@@ -81,6 +85,10 @@ object MicPopupOverlay {
                 val autoDismiss = Runnable { dismissImmediate(appContext) }
                 dismissRunnable = autoDismiss
                 mainHandler.postDelayed(autoDismiss, 7500L)
+                true
+            }.getOrDefault(false)
+            if (!shown) {
+                onShowFailed?.invoke()
             }
         }
         return true
@@ -139,6 +147,7 @@ object MicPopupOverlay {
         }
         val closeBtn = TextView(context).apply {
             text = "×"
+            contentDescription = "Dismiss alert"
             setTextColor(Color.parseColor("#8E8E93"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
             gravity = Gravity.CENTER

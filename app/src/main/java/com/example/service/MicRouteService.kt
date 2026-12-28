@@ -58,6 +58,8 @@ class MicRouteService : Service() {
     private var recordingAlertEnabled: Boolean = true
     private var onlyWhenEarphonesConnected: Boolean = true
     private var hasExternalConnected: Boolean = false
+    private var hasInitializedExternalState: Boolean = false
+    private var controllerListening: Boolean = false
     private var currentMicLabel: String = "Phone Mic"
     private val callGuard = CallRoutingGuard()
     private var verifyJob: Job? = null
@@ -80,12 +82,16 @@ class MicRouteService : Service() {
         preferencesRepository = MicPreferencesRepository(applicationContext)
 
         routeController.startListening()
+        controllerListening = true
+        hasExternalConnected = routeController.devices.value.any { it.category.isExternal }
+        hasInitializedExternalState = true
 
         serviceScope.launch {
             routeController.devices.collect { list ->
                 val connectedNow = list.any { it.category.isExternal }
-                val changed = connectedNow != hasExternalConnected
+                val changed = hasInitializedExternalState && connectedNow != hasExternalConnected
                 hasExternalConnected = connectedNow
+                hasInitializedExternalState = true
 
                 if (changed) {
                     routeController.recordEvent(
@@ -95,7 +101,7 @@ class MicRouteService : Service() {
                         verifyJob?.cancel()
                         callGuard.resetSession()
                         _lastEnforcementStatus.value = "Standby (no earphones)"
-                        routeController.clearCommunicationRoute()
+                        routeController.clearCommunicationRoute(resetMute = false)
                         MicPopupOverlay.dismiss(applicationContext)
                     } else if (connectedNow && shouldEnforcePhoneMic() && routeController.isInActiveCall()) {
                         attemptProtectedEnforcement(audioManager.mode)
@@ -120,7 +126,7 @@ class MicRouteService : Service() {
                 if (!nowEnforcing) {
                     verifyJob?.cancel()
                     if (wasEnforcing || routeController.hasAppliedRoute()) {
-                        routeController.clearCommunicationRoute()
+                        routeController.clearCommunicationRoute(resetMute = false)
                     }
                     _lastEnforcementStatus.value = "Disabled (Standby)"
                 } else if (routeController.isInActiveCall()) {
@@ -138,6 +144,13 @@ class MicRouteService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    private fun releaseControllerListener() {
+        if (controllerListening) {
+            controllerListening = false
+            routeController.stopListening()
+        }
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
@@ -150,8 +163,8 @@ class MicRouteService : Service() {
                 callGuard.resetSession()
                 unregisterAllListeners()
                 MicPopupOverlay.dismiss(applicationContext)
-                routeController.clearCommunicationRoute()
-                routeController.stopListening()
+                routeController.clearCommunicationRoute(resetMute = true)
+                releaseControllerListener()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 return START_NOT_STICKY
@@ -204,10 +217,11 @@ class MicRouteService : Service() {
                     _lastEnforcementStatus.value = "Service blocked ($reason)"
                     routeController.recordEvent("Route Keeper start failed: $reason")
                     stopSelf()
+                    return START_NOT_STICKY
                 }
             }
         }
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
     override fun onDestroy() {
@@ -220,8 +234,8 @@ class MicRouteService : Service() {
         callGuard.resetSession()
         unregisterAllListeners()
         MicPopupOverlay.dismiss(applicationContext)
-        routeController.clearCommunicationRoute()
-        routeController.stopListening()
+        routeController.clearCommunicationRoute(resetMute = true)
+        releaseControllerListener()
         serviceScope.cancel()
         super.onDestroy()
     }
@@ -244,7 +258,7 @@ class MicRouteService : Service() {
             if (mode == AudioManager.MODE_NORMAL) {
                 verifyJob?.cancel()
                 callGuard.resetSession()
-                routeController.clearCommunicationRoute()
+                routeController.clearCommunicationRoute(resetMute = false)
                 _lastEnforcementStatus.value = if (shouldEnforcePhoneMic()) {
                     "Armed (waiting for call)"
                 } else {
@@ -301,16 +315,24 @@ class MicRouteService : Service() {
         recordingCallbackRegistered = true
         val callback = object : AudioManager.AudioRecordingCallback() {
             override fun onRecordingConfigChanged(configs: MutableList<AudioRecordingConfiguration>?) {
-                if (configs.isNullOrEmpty() || AudioMonitorEngine.isCapturingInApp) {
+                val ownSessionId = AudioMonitorEngine.activeAudioSessionId
+                val externalConfigs = if (AudioMonitorEngine.isCapturingInApp && ownSessionId != null) {
+                    configs?.filter { it.clientAudioSessionId != ownSessionId }
+                } else if (AudioMonitorEngine.isCapturingInApp) {
+                    emptyList()
+                } else {
+                    configs
+                }
+                if (externalConfigs.isNullOrEmpty()) {
                     _otherAppRecordingLabel.value = "Idle"
                     _isOtherAppRecordingExternal.value = false
                     return
                 }
                 // Prefer VoIP/game voice communication configs (WhatsApp, BGMI, Free Fire) over generic capture.
-                val voipConfig = configs.firstOrNull {
+                val voipConfig = externalConfigs.firstOrNull {
                     it.clientAudioSource == MediaRecorder.AudioSource.VOICE_COMMUNICATION
                 }
-                val activeConfig = voipConfig ?: configs.firstOrNull()
+                val activeConfig = voipConfig ?: externalConfigs.firstOrNull()
                 val device = activeConfig?.audioDevice
                 if (device == null) {
                     _otherAppRecordingLabel.value = "Active (Unknown mic)"
@@ -318,7 +340,7 @@ class MicRouteService : Service() {
                     return
                 }
                 val friendlyName = routeController.friendlyNameForDeviceType(device.type)
-                val isExternal = device.type != AudioDeviceInfo.TYPE_BUILTIN_MIC
+                val isExternal = routeController.isExternalInputType(device.type)
                 val isVoipSource = activeConfig.clientAudioSource == MediaRecorder.AudioSource.VOICE_COMMUNICATION
                 _otherAppRecordingLabel.value = if (isVoipSource) {
                     "VoIP/Game · $friendlyName"
@@ -369,7 +391,7 @@ class MicRouteService : Service() {
                 if (state == TelephonyManager.CALL_STATE_IDLE && mode == AudioManager.MODE_NORMAL) {
                     callGuard.resetSession()
                     verifyJob?.cancel()
-                    routeController.clearCommunicationRoute()
+                    routeController.clearCommunicationRoute(resetMute = false)
                     return
                 }
                 if (active && shouldEnforcePhoneMic()) {
@@ -379,10 +401,15 @@ class MicRouteService : Service() {
                     } else if (mode == AudioManager.MODE_IN_CALL) {
                         _lastEnforcementStatus.value = EnforcementDecision.SKIP_CELLULAR_SAFE_MODE.statusLabel
                     }
+                    val dialerLabel = if (com.example.util.BatteryOptimizationHelper.isColorOsOrRealme()) {
+                        "Realme dialer screen"
+                    } else {
+                        "dialer screen"
+                    }
                     maybeShowAlert(
                         key = "telephony_offhook",
                         title = "Phone Call Active",
-                        message = "Call audio protected from dropouts. Tap Speaker on the Realme dialer screen to talk via Phone Mic.",
+                        message = "Call audio protected from dropouts. Tap Speaker on the $dialerLabel to talk via Phone Mic.",
                         showForcePhone = false
                     )
                 }
@@ -427,7 +454,7 @@ class MicRouteService : Service() {
         }
     }
 
-    private fun attemptProtectedEnforcement(mode: Int) {
+    private fun attemptProtectedEnforcement(mode: Int, fromVerifyJob: Boolean = false) {
         val now = System.currentTimeMillis()
         val decision = callGuard.evaluate(
             mode = mode,
@@ -457,7 +484,9 @@ class MicRouteService : Service() {
         // Calm follow-up verification for VoIP/games (WhatsApp, BGMI, Free Fire) — never for cellular IN_CALL.
         val remaining = callGuard.remainingAttempts(mode, allowExperimentalCellularOverride)
         if (mode == AudioManager.MODE_IN_COMMUNICATION && remaining > 0) {
-            verifyJob?.cancel()
+            if (!fromVerifyJob) {
+                verifyJob?.cancel()
+            }
             verifyJob = serviceScope.launch {
                 delay(1_250L)
                 val currentMode = routeController.currentAudioMode()
@@ -471,7 +500,7 @@ class MicRouteService : Service() {
                         active.type != AudioDeviceInfo.TYPE_BUILTIN_SPEAKER &&
                         active.type != AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
                     if (stillExternal) {
-                        attemptProtectedEnforcement(currentMode)
+                        attemptProtectedEnforcement(currentMode, fromVerifyJob = true)
                     } else if (active != null) {
                         _lastEnforcementStatus.value = "Verified · ${routeController.friendlyNameForDeviceType(active.type)}"
                         routeController.recordEvent(
@@ -499,7 +528,10 @@ class MicRouteService : Service() {
             context = applicationContext,
             title = title,
             message = message,
-            showForcePhoneButton = showForcePhone
+            showForcePhoneButton = showForcePhone,
+            onShowFailed = {
+                showAlertNotification(title, message, showForcePhone)
+            }
         )
         if (!shownOverlay) {
             showAlertNotification(title, message, showForcePhone)

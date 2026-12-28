@@ -105,14 +105,14 @@
     <string name="os_note_body">Marshal\'s Mic directly controls its own live capture, Echo Tests, and Android\'s system communication route (used by calls and VoIP apps). Some third-party camera or recorder apps choose their own microphone independently; for those, check their in-app input setting or disconnect the headset.</string>
 
     <!-- Home Screen Widgets -->
-    <string name="widget_compact_label">Quick Strip (2×1)</string>
+    <string name="widget_compact_label">Quick Strip (3×1)</string>
     <string name="widget_compact_desc">3-slot quick strip for Phone Mic, Earphones, and Lock.</string>
-    <string name="widget_control_label">Mic Control (2×1)</string>
-    <string name="widget_control_desc">Clean 2×1 mic card with instant SWITCH and LOCKED states.</string>
+    <string name="widget_control_label">Mic Control (3×1)</string>
+    <string name="widget_control_desc">Clean 3×1 mic card with instant SWITCH and LOCKED states.</string>
     <string name="widget_active_mic_desc">Active microphone</string>
     <string name="widget_lock_desc">Locked to phone microphone</string>
     <string name="widgets_section_title">Home Screen Widgets</string>
-    <string name="widgets_section_desc">Pin the 2×1 Control Card or 3-Slot Quick Strip to your home screen.</string>
+    <string name="widgets_section_desc">Pin the 3×1 Control Card or 3-Slot Quick Strip to your home screen.</string>
     <string name="add_widget_compact">Add Quick Strip</string>
     <string name="add_widget_control">Add Control Card</string>
     <string name="widget_pin_unsupported">Your launcher does not support pinned widgets. Add it manually from the home screen widget picker.</string>

@@ -44,7 +44,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -216,8 +215,8 @@ fun RouteScreen(
                         firstExternal.category == com.example.model.MicCategory.BLE_HEADSET
                     Surface(
                         shape = RoundedCornerShape(20.dp),
-                        color = Color(0xFF141414),
-                        border = BorderStroke(1.dp, Color(0xFF2A2A2A)),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, studio.cardBorder),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -227,16 +226,16 @@ fun RouteScreen(
                             Text(
                                 text = if (isBt) "CALLS & GAMES · BLUETOOTH" else "TYPE-C / WIRED EARPHONES",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFFFFFFFF)
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
                                 text = if (isBt) {
-                                    "Turn off \"Calls\" under your earphones in Bluetooth Settings to always use Phone Mic. Keep Route Keeper ON for WhatsApp, BGMI, and Free Fire."
+                                    "Turn off \"Calls\" under your earphones in Bluetooth Settings to keep using Phone Mic. Note: forcing Phone Mic via Speaker/Earpiece also moves call audio off your headset."
                                 } else {
-                                    "Route Keeper re-applies Phone Mic when WhatsApp, BGMI, or Free Fire starts voice chat. On non-rooted Android, cellular calls may still use your Type-C mic unless Speaker is enabled — Android does not allow splitting earphone audio with phone mic in cellular calls."
+                                    "Route Keeper re-applies Phone Mic when WhatsApp, BGMI, or Free Fire starts voice chat. On non-rooted Android, switching to Phone Mic via Speaker/Earpiece routes both mic and call audio to the phone — Android does not split earphone output with phone mic."
                                 },
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFF8E8E93)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -247,8 +246,8 @@ fun RouteScreen(
                                         onClick = onStartRouteKeeper,
                                         shape = CircleShape,
                                         colors = ButtonDefaults.buttonColors(
-                                            containerColor = Color(0xFFFFFFFF),
-                                            contentColor = Color(0xFF080808)
+                                            containerColor = MaterialTheme.colorScheme.primary,
+                                            contentColor = MaterialTheme.colorScheme.onPrimary
                                         ),
                                         modifier = Modifier
                                             .weight(1f)
@@ -269,10 +268,10 @@ fun RouteScreen(
                                             }
                                         },
                                         shape = CircleShape,
-                                        border = BorderStroke(1.dp, Color(0xFF2A2A2A)),
+                                        border = BorderStroke(1.dp, studio.cardBorder),
                                         colors = ButtonDefaults.outlinedButtonColors(
-                                            containerColor = Color(0xFF080808),
-                                            contentColor = Color(0xFFFFFFFF)
+                                            containerColor = MaterialTheme.colorScheme.background,
+                                            contentColor = MaterialTheme.colorScheme.onSurface
                                         ),
                                         modifier = Modifier
                                             .weight(1f)
@@ -293,8 +292,8 @@ fun RouteScreen(
                 item(key = "waiting_for_earphones") {
                     Surface(
                         shape = RoundedCornerShape(20.dp),
-                        color = Color(0xFF141414),
-                        border = BorderStroke(1.dp, Color(0xFF2A2A2A)),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, studio.cardBorder),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -308,13 +307,13 @@ fun RouteScreen(
                                 Text(
                                     text = "STANDBY · EARPHONES ONLY",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFFFFFFFF)
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Spacer(Modifier.height(2.dp))
                                 Text(
                                     text = "Connect Type-C, wired, or Bluetooth earphones to activate mic control.",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = Color(0xFF8E8E93)
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }

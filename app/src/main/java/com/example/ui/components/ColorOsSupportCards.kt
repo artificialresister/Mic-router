@@ -26,18 +26,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.model.AudioDiagnostics
 import com.example.model.CommFallbackMode
 import com.example.model.RouteSelfTestResult
-
-private val MonoCard = Color(0xFF141414)
-private val MonoBorder = Color(0xFF2A2A2A)
-private val MonoWhite = Color(0xFFFFFFFF)
-private val MonoBlack = Color(0xFF080808)
-private val MonoSecondary = Color(0xFF8E8E93)
+import com.example.ui.theme.StudioTheme
 
 @Composable
 fun CommFallbackSelector(
@@ -45,6 +39,7 @@ fun CommFallbackSelector(
     onSelectMode: (CommFallbackMode) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val studio = StudioTheme.colors
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -54,12 +49,12 @@ fun CommFallbackSelector(
         Text(
             text = "Call / game Phone Mic fallback",
             style = MaterialTheme.typography.titleSmall,
-            color = MonoWhite
+            color = MaterialTheme.colorScheme.onSurface
         )
         Text(
-            text = "Try Speaker First for the strongest mic lock in WhatsApp, BGMI, and Free Fire, or Earpiece First if you want quieter output.",
+            text = "Speaker First uses the strongest Phone Mic lock in WhatsApp, BGMI, and Free Fire; Earpiece First is quieter. Both move call audio off earphones on non-rooted Android.",
             style = MaterialTheme.typography.bodySmall,
-            color = MonoSecondary
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -72,8 +67,8 @@ fun CommFallbackSelector(
                         onClick = { onSelectMode(mode) },
                         shape = CircleShape,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MonoWhite,
-                            contentColor = MonoBlack
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
                         ),
                         modifier = Modifier
                             .weight(1f)
@@ -89,10 +84,10 @@ fun CommFallbackSelector(
                     OutlinedButton(
                         onClick = { onSelectMode(mode) },
                         shape = CircleShape,
-                        border = BorderStroke(1.dp, MonoBorder),
+                        border = BorderStroke(1.dp, studio.cardBorder),
                         colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = MonoBlack,
-                            contentColor = MonoWhite
+                            containerColor = MaterialTheme.colorScheme.background,
+                            contentColor = MaterialTheme.colorScheme.onSurface
                         ),
                         modifier = Modifier
                             .weight(1f)
@@ -116,10 +111,11 @@ fun ColorOsChecklistBlock(
     isColorOsOrRealme: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val studio = StudioTheme.colors
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = MonoBlack,
-        border = BorderStroke(1.dp, MonoBorder),
+        color = MaterialTheme.colorScheme.background,
+        border = BorderStroke(1.dp, studio.cardBorder),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
@@ -129,13 +125,13 @@ fun ColorOsChecklistBlock(
             Text(
                 text = if (isColorOsOrRealme) "REALME / COLOROS CHECKLIST" else "BACKGROUND CHECKLIST",
                 style = MaterialTheme.typography.labelSmall,
-                color = MonoWhite
+                color = MaterialTheme.colorScheme.onSurface
             )
             steps.forEachIndexed { idx, step ->
                 Text(
                     text = "${idx + 1}. $step",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MonoSecondary
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -150,10 +146,11 @@ fun LiveDiagnosticsCard(
     onRunSelfTest: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val studio = StudioTheme.colors
     Surface(
         shape = RoundedCornerShape(20.dp),
-        color = MonoCard,
-        border = BorderStroke(1.dp, MonoBorder),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, studio.cardBorder),
         modifier = modifier
             .fillMaxWidth()
             .testTag("live_diagnostics_card")
@@ -174,22 +171,22 @@ fun LiveDiagnosticsCard(
                     Icon(
                         imageVector = Icons.Rounded.Tune,
                         contentDescription = null,
-                        tint = MonoWhite,
+                        tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
                         text = "Live Audio Diagnostics",
                         style = MaterialTheme.typography.titleSmall,
-                        color = MonoWhite
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
                 OutlinedButton(
                     onClick = onRefresh,
                     shape = CircleShape,
-                    border = BorderStroke(1.dp, MonoBorder),
+                    border = BorderStroke(1.dp, studio.cardBorder),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = MonoBlack,
-                        contentColor = MonoWhite
+                        containerColor = MaterialTheme.colorScheme.background,
+                        contentColor = MaterialTheme.colorScheme.onSurface
                     ),
                     modifier = Modifier
                         .height(48.dp)
@@ -208,7 +205,7 @@ fun LiveDiagnosticsCard(
                 }
             }
 
-            HorizontalDivider(thickness = 0.6.dp, color = MonoBorder)
+            HorizontalDivider(thickness = 0.6.dp, color = studio.cardBorder)
 
             DiagnosticRow("Device", diagnostics.deviceSummary.ifBlank { "Unknown" })
             DiagnosticRow("Audio Mode", diagnostics.audioModeLabel)
@@ -242,8 +239,8 @@ fun LiveDiagnosticsCard(
                 onClick = onRunSelfTest,
                 shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = MonoWhite,
-                    contentColor = MonoBlack
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -259,8 +256,11 @@ fun LiveDiagnosticsCard(
             if (selfTestResult != null) {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = MonoBlack,
-                    border = BorderStroke(1.dp, if (selfTestResult.passed) MonoWhite else MonoBorder),
+                    color = MaterialTheme.colorScheme.background,
+                    border = BorderStroke(
+                        1.dp,
+                        if (selfTestResult.passed) MaterialTheme.colorScheme.primary else studio.cardBorder
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("self_test_result_card")
@@ -272,18 +272,18 @@ fun LiveDiagnosticsCard(
                         Text(
                             text = if (selfTestResult.passed) "SELF-TEST · OK" else "SELF-TEST · NOTICE",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MonoWhite
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             text = selfTestResult.summary,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MonoWhite.copy(alpha = 0.9f)
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f)
                         )
                         selfTestResult.details.forEach { line ->
                             Text(
                                 text = "• $line",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MonoSecondary
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -293,8 +293,8 @@ fun LiveDiagnosticsCard(
             // Honest app compatibility matrix
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = MonoBlack,
-                border = BorderStroke(1.dp, MonoBorder),
+                color = MaterialTheme.colorScheme.background,
+                border = BorderStroke(1.dp, studio.cardBorder),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -304,9 +304,9 @@ fun LiveDiagnosticsCard(
                     Text(
                         text = "APP SUPPORT MATRIX",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MonoWhite
+                        color = MaterialTheme.colorScheme.onSurface
                     )
-                    DiagnosticRow("WhatsApp / VoIP", "Guarded Phone Mic switching (up to 4 retries)")
+                    DiagnosticRow("WhatsApp / VoIP", "Guarded Speaker/Earpiece switch (moves audio off earphones)")
                     DiagnosticRow("BGMI / Free Fire", "Guarded voice-chat route + stream detection")
                     DiagnosticRow("Cellular Calls", "Protected by dialer — tap Speaker on call screen")
                     DiagnosticRow("Recorder / Camera", "OS blocks hijacking — alert pop-up shown")
@@ -316,8 +316,8 @@ fun LiveDiagnosticsCard(
             if (diagnostics.eventLog.isNotEmpty()) {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = MonoBlack,
-                    border = BorderStroke(1.dp, MonoBorder),
+                    color = MaterialTheme.colorScheme.background,
+                    border = BorderStroke(1.dp, studio.cardBorder),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("diagnostics_event_log")
@@ -329,13 +329,13 @@ fun LiveDiagnosticsCard(
                         Text(
                             text = "LIVE EVENT LOG",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MonoWhite
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         diagnostics.eventLog.forEach { entry ->
                             Text(
                                 text = entry,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MonoSecondary
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -349,7 +349,7 @@ fun LiveDiagnosticsCard(
                     "Android couples speaker + mic on USB-C headsets with inline mics. Audio-only earphones or adapters without a mic line automatically force Phone Mic across all apps."
                 },
                 style = MaterialTheme.typography.bodySmall,
-                color = MonoSecondary
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -369,13 +369,17 @@ private fun DiagnosticRow(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = MonoSecondary,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.width(126.dp)
         )
         Text(
             text = value,
             style = MaterialTheme.typography.bodySmall,
-            color = if (highlight) MonoWhite else MonoWhite.copy(alpha = 0.88f),
+            color = if (highlight) {
+                MaterialTheme.colorScheme.onSurface
+            } else {
+                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f)
+            },
             modifier = Modifier.weight(1f)
         )
     }

@@ -78,6 +78,8 @@ class AudioRouteController(private val context: Context) {
 
     fun hasAppliedRoute(): Boolean = hasAppliedCommRoute
 
+    internal fun activeListenerCountForTesting(): Int = listenerRefCount
+
     fun recordEvent(message: String) {
         val stamp = synchronized(timeFmt) { timeFmt.format(Date()) }
         val entry = "$stamp · $message"
@@ -136,7 +138,14 @@ class AudioRouteController(private val context: Context) {
 
         val micDetailsByAddress: Map<String, MicrophoneInfo> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             runCatching {
-                audioManager.microphones.associateBy { "${it.type}:${it.address}" }
+                buildMap {
+                    audioManager.microphones.forEach { mic ->
+                        val key = "${mic.type}:${mic.address}"
+                        if (mic.address.isNotBlank() && !containsKey(key)) {
+                            put(key, mic)
+                        }
+                    }
+                }
             }.getOrDefault(emptyMap())
         } else {
             emptyMap()
@@ -469,6 +478,7 @@ class AudioRouteController(private val context: Context) {
                 it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
                 it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
                 it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
                 (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && it.type == AudioDeviceInfo.TYPE_BLE_HEADSET)
         }
         val hasExternalMic = inputs.any {
@@ -691,7 +701,7 @@ class AudioRouteController(private val context: Context) {
     }
 
     @Suppress("DEPRECATION")
-    fun clearCommunicationRoute() {
+    fun clearCommunicationRoute(resetMute: Boolean = true) {
         runCatching {
             if (hasAppliedCommRoute) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -710,7 +720,7 @@ class AudioRouteController(private val context: Context) {
                 hasAppliedCommRoute = false
                 recordEvent("Cleared communication route")
             }
-            if (appAppliedMute) {
+            if (resetMute && appAppliedMute) {
                 audioManager.isMicrophoneMute = false
                 appAppliedMute = false
                 _isMuted.value = false
@@ -725,12 +735,32 @@ class AudioRouteController(private val context: Context) {
             val actual = audioManager.isMicrophoneMute
             appAppliedMute = muted && actual
             _isMuted.value = actual
+            if (actual != muted) {
+                recordEvent("OS rejected mic ${if (muted) "mute" else "unmute"}")
+            }
             actual == muted
-        }.getOrDefault(false)
-        if (!result) {
-            _isMuted.value = muted
+        }.getOrElse { ex ->
+            val actual = runCatching { audioManager.isMicrophoneMute }.getOrDefault(_isMuted.value)
+            _isMuted.value = actual
+            recordEvent("Mic mute error (${ex.javaClass.simpleName})")
+            false
         }
         return result
+    }
+
+    fun isExternalInputType(type: Int): Boolean {
+        if (type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+            type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+            type == AudioDeviceInfo.TYPE_USB_HEADSET ||
+            type == AudioDeviceInfo.TYPE_USB_DEVICE ||
+            type == AudioDeviceInfo.TYPE_LINE_ANALOG ||
+            type == AudioDeviceInfo.TYPE_LINE_DIGITAL ||
+            type == AudioDeviceInfo.TYPE_AUX_LINE
+        ) {
+            return true
+        }
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            type == AudioDeviceInfo.TYPE_BLE_HEADSET
     }
 
     fun friendlyNameForDeviceType(type: Int): String = when (type) {
