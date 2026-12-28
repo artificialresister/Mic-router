@@ -1,0 +1,140 @@
+<resources>
+    <string name="app_name">Marshal\'s Mic</string>
+
+    <!-- Navigation -->
+    <string name="nav_route">Route</string>
+    <string name="nav_test">Test</string>
+    <string name="nav_settings">Rules</string>
+
+    <!-- Hero & Status -->
+    <string name="header_subtitle">Hardware input control</string>
+    <string name="status_routing_live">Active</string>
+    <string name="status_standby">Standby</string>
+    <string name="status_muted">Muted</string>
+    <string name="status_locked">System Locked</string>
+    <string name="quick_phone_mic">Phone Mic</string>
+    <string name="quick_earphones">Earphones</string>
+    <string name="no_earphones_connected">No earphones connected</string>
+    <string name="active_input_label">ACTIVE INPUT</string>
+    <string name="routed_hardware_label">Verified hardware</string>
+    <string name="comm_route_label">Call &amp; VoIP route</string>
+
+    <!-- Inputs List -->
+    <string name="section_available_inputs">Detected Microphones</string>
+    <string name="section_inputs_hint">Tap any input to route audio</string>
+    <string name="empty_inputs_title">No microphones detected</string>
+    <string name="empty_inputs_body">Connect earphones, a Bluetooth headset, or a USB mic, then tap refresh.</string>
+    <string name="refresh_devices">Refresh devices</string>
+    <string name="badge_active">ACTIVE</string>
+    <string name="badge_selected">SELECTED</string>
+    <string name="badge_comm_ready">Calls</string>
+    <string name="badge_built_in">Built-in</string>
+    <string name="badge_wired">Wired</string>
+    <string name="badge_bluetooth">Bluetooth</string>
+    <string name="badge_ble">LE Audio</string>
+    <string name="badge_usb">USB</string>
+
+    <!-- Live Meter & Actions -->
+    <string name="live_monitor_title">Live Signal Monitor</string>
+    <string name="start_monitor">Monitor</string>
+    <string name="stop_monitor">Stop</string>
+    <string name="mute_mic">Mute</string>
+    <string name="unmute_mic">Unmute</string>
+    <string name="clip_warning">CLIP</string>
+    <string name="peak_label">PEAK</string>
+    <string name="rms_label">RMS</string>
+    <string name="reset_peak">Reset peak</string>
+    <string name="permission_needed_title">Microphone access needed</string>
+    <string name="permission_needed_body">Allow audio recording to read live levels, verify the routed mic, and run Echo Tests.</string>
+    <string name="bluetooth_permission_title">Bluetooth access for headsets</string>
+    <string name="bluetooth_permission_body">Grant Nearby Devices access to detect and label connected Bluetooth earphone mics.</string>
+    <string name="grant_permission">Allow</string>
+
+    <!-- Echo Test -->
+    <string name="echo_test_title">Echo Test</string>
+    <string name="echo_test_subtitle">Record up to 10s from the selected mic and play it back to verify clarity.</string>
+    <string name="echo_record">Record test</string>
+    <string name="echo_stop_record">Stop recording</string>
+    <string name="echo_play">Play clip</string>
+    <string name="echo_stop_play">Stop playback</string>
+    <string name="echo_clear">Clear</string>
+    <string name="audio_source_title">Audio Capture Profile</string>
+    <string name="recent_captures_title">Recent Test Captures</string>
+    <string name="recent_captures_empty">Record an Echo Test to compare levels across your phone and earphone mics.</string>
+
+    <!-- Settings & Rules -->
+    <string name="settings_title">Routing Rules</string>
+    <string name="policy_title">Auto-Switch Policy</string>
+    <string name="policy_prefer_external_title">Prefer earphones when connected</string>
+    <string name="policy_prefer_external_desc">Automatically switch to wired, Bluetooth, or USB mics when plugged in.</string>
+    <string name="policy_force_phone_title">Always lock to phone mic</string>
+    <string name="policy_force_phone_desc">Keep your phone microphone selected even when earphones are connected.</string>
+    <string name="policy_manual_title">Manual selection only</string>
+    <string name="policy_manual_desc">Stay on whichever microphone you manually pick.</string>
+
+    <string name="lock_comm_title">System Call &amp; VoIP Route</string>
+    <string name="lock_comm_desc">Apply your chosen mic to Android communication routing for calls and VoIP apps.</string>
+    <string name="bg_keeper_title">Keep Route Active in Background</string>
+    <string name="bg_keeper_desc">Runs a visible microphone service notification to hold your preferred route while switching apps.</string>
+    <string name="bg_keeper_stop">Stop Service</string>
+    <string name="notif_channel_name">Microphone Route Keeper</string>
+    <string name="notif_channel_desc">Shows which microphone route is actively held by Marshal\'s Mic.</string>
+    <string name="notif_title">Marshal\'s Mic active</string>
+
+    <string name="display_section_title">Display &amp; Theme</string>
+    <string name="theme_title">Appearance</string>
+    <string name="theme_dark">Pure Black</string>
+    <string name="theme_light">Monochrome</string>
+    <string name="theme_system">System</string>
+    <string name="show_specs_title">Show hardware specs</string>
+    <string name="show_specs_desc">Display sample rates, channel counts, and device addresses on mic cards.</string>
+    <string name="keep_screen_on_title">Keep screen on while monitoring</string>
+    <string name="keep_screen_on_desc">Prevent sleep when watching the live level meter.</string>
+
+    <string name="permissions_section_title">Permissions &amp; System</string>
+    <string name="perm_record_title">Microphone</string>
+    <string name="perm_bt_title">Nearby Devices (Bluetooth)</string>
+    <string name="perm_notif_title">Notifications (Route Keeper)</string>
+    <string name="perm_granted">Granted</string>
+    <string name="perm_denied">Needed</string>
+    <string name="perm_optional">Optional</string>
+    <string name="open_sound_settings">Open Sound Settings</string>
+    <string name="open_bt_settings">Open Bluetooth Settings</string>
+
+    <string name="os_note_title">How Android Mic Routing Works</string>
+    <string name="os_note_body">Marshal\'s Mic directly controls its own live capture, Echo Tests, and Android\'s system communication route (used by calls and VoIP apps). Some third-party camera or recorder apps choose their own microphone independently; for those, check their in-app input setting or disconnect the headset.</string>
+
+    <!-- Home Screen Widgets -->
+    <string name="widget_compact_label">Quick Strip (2×1)</string>
+    <string name="widget_compact_desc">3-slot quick strip for Phone Mic, Earphones, and Lock.</string>
+    <string name="widget_control_label">Mic Control (2×1)</string>
+    <string name="widget_control_desc">Clean 2×1 mic card with instant SWITCH and LOCKED states.</string>
+    <string name="widget_active_mic_desc">Active microphone</string>
+    <string name="widget_lock_desc">Locked to phone microphone</string>
+    <string name="widgets_section_title">Home Screen Widgets</string>
+    <string name="widgets_section_desc">Pin the 2×1 Control Card or 3-Slot Quick Strip to your home screen.</string>
+    <string name="add_widget_compact">Add Quick Strip</string>
+    <string name="add_widget_control">Add Control Card</string>
+    <string name="widget_pin_unsupported">Your launcher does not support pinned widgets. Add it manually from the home screen widget picker.</string>
+
+    <!-- Battery Optimization Helper -->
+    <string name="battery_card_title">Battery Optimization</string>
+    <string name="battery_badge_restricted">RESTRICTED</string>
+    <string name="battery_badge_unrestricted">UNRESTRICTED</string>
+    <string name="battery_desc_restricted">Android may pause mic routing in the background.</string>
+    <string name="battery_desc_unrestricted">Background mic routing is allowed.</string>
+    <string name="battery_btn_unrestricted">SET UNRESTRICTED</string>
+    <string name="battery_btn_settings">SETTINGS</string>
+    <string name="battery_dont_remind">Don\'t remind again</string>
+    <string name="battery_reminder_hidden">Battery reminder hidden</string>
+    <string name="battery_show_again">Show reminder</string>
+    <string name="battery_settings_open_error">Could not open Battery Settings on this device.</string>
+
+    <!-- Quick Settings Tile & Alerts -->
+    <string name="tile_label">Marshal\'s Mic</string>
+    <string name="notif_alert_channel_name">Mic Route Alerts</string>
+    <string name="notif_alert_channel_desc">Pop-up alerts when another app records on your earphones or overrides the Phone Mic.</string>
+    <string name="perm_phone_state_title">Phone Call State (ColorOS)</string>
+    <string name="perm_overlay_title">Pop-up Alert Over Apps</string>
+    <string name="diagnostics_title">Live Audio Diagnostics</string>
+</resources>

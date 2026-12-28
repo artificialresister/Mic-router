@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:paddingStart="2dp"
+    android:paddingEnd="2dp">
+
+    <LinearLayout
+        android:id="@+id/widget_strip_root"
+        android:layout_width="match_parent"
+        android:layout_height="64dp"
+        android:layout_gravity="center"
+        android:background="@drawable/widget_bg_dark"
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:paddingStart="8dp"
+        android:paddingTop="7dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="7dp">
+
+        <FrameLayout
+            android:id="@+id/widget_slot_phone"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_slot_active">
+
+            <ImageView
+                android:id="@+id/widget_slot_phone_icon"
+                android:layout_width="21dp"
+                android:layout_height="21dp"
+                android:layout_gravity="center"
+                android:contentDescription="@string/quick_phone_mic"
+                android:src="@drawable/ic_w_phone" />
+        </FrameLayout>
+
+        <FrameLayout
+            android:id="@+id/widget_slot_external"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_slot_inactive">
+
+            <ImageView
+                android:id="@+id/widget_slot_external_icon"
+                android:layout_width="21dp"
+                android:layout_height="21dp"
+                android:layout_gravity="center"
+                android:contentDescription="@string/quick_earphones"
+                android:src="@drawable/ic_w_wired" />
+        </FrameLayout>
+
+        <FrameLayout
+            android:id="@+id/widget_slot_lock"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="4dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_slot_inactive">
+
+            <ImageView
+                android:id="@+id/widget_slot_lock_icon"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_gravity="center"
+                android:contentDescription="@string/widget_lock_desc"
+                android:src="@drawable/ic_w_lock" />
+        </FrameLayout>
+    </LinearLayout>
+</FrameLayout>

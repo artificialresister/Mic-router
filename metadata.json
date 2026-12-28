@@ -1,0 +1,6 @@
+{
+  "name": "Marshal's Mic",
+  "description": "Minimal monochrome microphone router to switch and test between your phone mic, wired earphones, Bluetooth headsets, and USB mics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
